@@ -15,7 +15,7 @@ export default function Landing() {
         <div className="space-y-6">
           <div className="flex justify-center">
             <img
-              src={`${import.meta.env.BASE_URL}logo.svg`}
+              src={`${import.meta.env.BASE_URL}logo.svg?v=2`}
               alt="Social Roulette"
               className="w-28 h-28 drop-shadow-2xl"
             />
