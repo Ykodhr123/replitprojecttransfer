@@ -5,10 +5,12 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, Check } from "lucide-react";
+import { Loader2, Check, LogOut } from "lucide-react";
+import { useClerk } from "@clerk/react";
 
 export default function Profile() {
   const queryClient = useQueryClient();
+  const { signOut } = useClerk();
   const { data: user, isLoading: isUserLoading } = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
   const { data: interests } = useListInterests({ query: { queryKey: getListInterestsQueryKey() } });
   const updateMe = useUpdateMe();
@@ -138,6 +140,15 @@ export default function Profile() {
           <Check className="w-5 h-5 mr-2" />
         ) : null}
         {saved ? "Saved!" : "Save Changes"}
+      </Button>
+
+      <Button
+        variant="outline"
+        className="w-full h-12 rounded-2xl text-base font-medium border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive"
+        onClick={() => signOut({ redirectUrl: "/" })}
+      >
+        <LogOut className="w-4 h-4 mr-2" />
+        Sign Out
       </Button>
     </div>
   );

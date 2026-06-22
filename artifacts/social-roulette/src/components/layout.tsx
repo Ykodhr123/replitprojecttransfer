@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
-import { History, LayoutDashboard, Settings, UserCircle } from "lucide-react";
+import { History, LayoutDashboard, Settings, UserCircle, LogOut } from "lucide-react";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
+import { useClerk } from "@clerk/react";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -10,6 +11,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       retry: false
     }
   });
+  const { signOut } = useClerk();
 
   const isSetup = location === "/setup";
   if (isSetup) return <main className="min-h-[100dvh] pb-24 md:pb-0">{children}</main>;
@@ -29,6 +31,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <NavItem href="/history" icon={History} label="History" isActive={location === "/history"} />
           <NavItem href="/stats" icon={UserCircle} label="Stats" isActive={location === "/stats"} />
           <NavItem href="/profile" icon={Settings} label="Profile" isActive={location === "/profile"} />
+          <button
+            onClick={() => signOut({ redirectUrl: "/" })}
+            className="flex flex-col md:flex-row items-center gap-1 md:gap-3 p-2 md:p-3 rounded-lg md:rounded-xl transition-all duration-200 text-muted-foreground hover:text-destructive md:hover:bg-destructive/5 w-full"
+          >
+            <LogOut className="w-6 h-6 md:w-5 md:h-5" strokeWidth={2} />
+            <span className="text-[10px] md:text-sm">Sign Out</span>
+          </button>
         </div>
       </nav>
 
