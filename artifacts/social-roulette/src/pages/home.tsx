@@ -34,6 +34,10 @@ export default function Home() {
   });
 
   useEffect(() => {
+    spinMatch.reset();
+  }, []);
+
+  useEffect(() => {
     if (userError && (userError as any)?.status === 404) {
       setLocation("/setup");
     }

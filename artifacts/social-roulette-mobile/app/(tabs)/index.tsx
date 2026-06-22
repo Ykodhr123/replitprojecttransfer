@@ -57,6 +57,10 @@ export default function SpinScreen() {
   });
 
   useEffect(() => {
+    spinMatch.reset();
+  }, []);
+
+  useEffect(() => {
     if (userError && (userError as { status?: number })?.status === 404) {
       router.replace("/setup");
     }
