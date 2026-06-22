@@ -25,7 +25,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="flex md:flex-col w-full justify-between md:justify-start md:px-4 md:space-y-2">
-          <NavItem href="/" icon={LayoutDashboard} label="Spin" isActive={location === "/"} />
+          <NavItem href="/home" icon={LayoutDashboard} label="Spin" isActive={location === "/home"} />
           <NavItem href="/history" icon={History} label="History" isActive={location === "/history"} />
           <NavItem href="/stats" icon={UserCircle} label="Stats" isActive={location === "/stats"} />
           <NavItem href="/profile" icon={Settings} label="Profile" isActive={location === "/profile"} />

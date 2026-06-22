@@ -2,10 +2,11 @@ import { Router } from "express";
 import { db, messagesTable } from "@workspace/db";
 import { eq, asc } from "drizzle-orm";
 import { SendMessageBody } from "@workspace/api-zod";
+import { requireAuth, requireDbUser } from "../middlewares/requireAuth";
 
 const router = Router();
 
-router.get("/matches/:matchId/messages", async (req, res) => {
+router.get("/matches/:matchId/messages", requireAuth, requireDbUser, async (req, res) => {
   const matchId = parseInt(req.params.matchId, 10);
   if (isNaN(matchId)) return res.status(400).json({ error: "Invalid matchId" });
 
@@ -23,9 +24,11 @@ router.get("/matches/:matchId/messages", async (req, res) => {
   );
 });
 
-router.post("/matches/:matchId/messages", async (req, res) => {
+router.post("/matches/:matchId/messages", requireAuth, requireDbUser, async (req, res) => {
   const matchId = parseInt(req.params.matchId, 10);
   if (isNaN(matchId)) return res.status(400).json({ error: "Invalid matchId" });
+
+  const dbUserId: number = (req as any).dbUserId;
 
   const parsed = SendMessageBody.safeParse(req.body);
   if (!parsed.success) {
@@ -36,7 +39,7 @@ router.post("/matches/:matchId/messages", async (req, res) => {
     .insert(messagesTable)
     .values({
       matchId,
-      senderId: parsed.data.senderId,
+      senderId: dbUserId,
       content: parsed.data.content,
     })
     .returning();

@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { db, usersTable, userInterestsTable, matchesTable, interestsTable, messagesTable } from "@workspace/db";
 import { eq, or, and, gte, inArray, count, desc } from "drizzle-orm";
+import { requireAuth, requireDbUser } from "../middlewares/requireAuth";
 
 const router = Router();
 
-const CURRENT_USER_ID = 1;
+const DAILY_SPIN_LIMIT = 4;
 
 async function getUserWithInterests(userId: number) {
   const user = await db.query.usersTable.findFirst({
@@ -22,15 +23,14 @@ async function getUserWithInterests(userId: number) {
   };
 }
 
-async function buildMatchResponse(match: typeof matchesTable.$inferSelect) {
-  const otherId =
-    match.userId === CURRENT_USER_ID ? match.matchedUserId : match.userId;
+async function buildMatchResponse(match: typeof matchesTable.$inferSelect, currentUserId: number) {
+  const otherId = match.userId === currentUserId ? match.matchedUserId : match.userId;
   const matchedUser = await getUserWithInterests(otherId);
 
   const myInterests = await db
     .select({ interestId: userInterestsTable.interestId })
     .from(userInterestsTable)
-    .where(eq(userInterestsTable.userId, CURRENT_USER_ID));
+    .where(eq(userInterestsTable.userId, currentUserId));
   const theirInterests = await db
     .select({ interestId: userInterestsTable.interestId })
     .from(userInterestsTable)
@@ -66,9 +66,8 @@ async function buildMatchResponse(match: typeof matchesTable.$inferSelect) {
   };
 }
 
-const DAILY_SPIN_LIMIT = 4;
-
-router.get("/matches/today", async (_req, res) => {
+router.get("/matches/today", requireAuth, requireDbUser, async (req, res) => {
+  const dbUserId: number = (req as any).dbUserId;
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
@@ -78,8 +77,8 @@ router.get("/matches/today", async (_req, res) => {
     .where(
       and(
         or(
-          eq(matchesTable.userId, CURRENT_USER_ID),
-          eq(matchesTable.matchedUserId, CURRENT_USER_ID)
+          eq(matchesTable.userId, dbUserId),
+          eq(matchesTable.matchedUserId, dbUserId)
         ),
         gte(matchesTable.matchedAt, todayStart)
       )
@@ -88,10 +87,11 @@ router.get("/matches/today", async (_req, res) => {
     .limit(1);
 
   if (matches.length === 0) return res.status(404).json({ error: "No match today yet" });
-  return res.json(await buildMatchResponse(matches[0]));
+  return res.json(await buildMatchResponse(matches[0], dbUserId));
 });
 
-router.post("/matches/spin", async (_req, res) => {
+router.post("/matches/spin", requireAuth, requireDbUser, async (req, res) => {
+  const dbUserId: number = (req as any).dbUserId;
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
@@ -101,8 +101,8 @@ router.post("/matches/spin", async (_req, res) => {
     .where(
       and(
         or(
-          eq(matchesTable.userId, CURRENT_USER_ID),
-          eq(matchesTable.matchedUserId, CURRENT_USER_ID)
+          eq(matchesTable.userId, dbUserId),
+          eq(matchesTable.matchedUserId, dbUserId)
         ),
         gte(matchesTable.matchedAt, todayStart)
       )
@@ -114,14 +114,14 @@ router.post("/matches/spin", async (_req, res) => {
 
   const alreadyMatchedToday = new Set(
     todayMatches.map((m) =>
-      m.userId === CURRENT_USER_ID ? m.matchedUserId : m.userId
+      m.userId === dbUserId ? m.matchedUserId : m.userId
     )
   );
 
   const myInterests = await db
     .select({ interestId: userInterestsTable.interestId })
     .from(userInterestsTable)
-    .where(eq(userInterestsTable.userId, CURRENT_USER_ID));
+    .where(eq(userInterestsTable.userId, dbUserId));
 
   if (myInterests.length === 0) {
     return res.status(400).json({ error: "Set up your profile with interests first" });
@@ -138,7 +138,7 @@ router.post("/matches/spin", async (_req, res) => {
     ...new Set(
       candidateInterests
         .map((c) => c.userId)
-        .filter((id) => id !== CURRENT_USER_ID && !alreadyMatchedToday.has(id))
+        .filter((id) => id !== dbUserId && !alreadyMatchedToday.has(id))
     ),
   ];
 
@@ -154,28 +154,30 @@ router.post("/matches/spin", async (_req, res) => {
   const [match] = await db
     .insert(matchesTable)
     .values({
-      userId: CURRENT_USER_ID,
+      userId: dbUserId,
       matchedUserId: randomId,
       expiresAt,
     })
     .returning();
 
-  return res.status(201).json(await buildMatchResponse(match));
+  return res.status(201).json(await buildMatchResponse(match, dbUserId));
 });
 
-router.get("/matches/history", async (_req, res) => {
+router.get("/matches/history", requireAuth, requireDbUser, async (req, res) => {
+  const dbUserId: number = (req as any).dbUserId;
+
   const matches = await db
     .select()
     .from(matchesTable)
     .where(
       or(
-        eq(matchesTable.userId, CURRENT_USER_ID),
-        eq(matchesTable.matchedUserId, CURRENT_USER_ID)
+        eq(matchesTable.userId, dbUserId),
+        eq(matchesTable.matchedUserId, dbUserId)
       )
     )
     .orderBy(desc(matchesTable.matchedAt));
 
-  const results = await Promise.all(matches.map(buildMatchResponse));
+  const results = await Promise.all(matches.map((m) => buildMatchResponse(m, dbUserId)));
   return res.json(results);
 });
 

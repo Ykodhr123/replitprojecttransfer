@@ -2,10 +2,9 @@ import { Router } from "express";
 import { db, usersTable, userInterestsTable, interestsTable, matchesTable, messagesTable } from "@workspace/db";
 import { eq, inArray, or, count } from "drizzle-orm";
 import { SetupProfileBody, UpdateMeBody } from "@workspace/api-zod";
+import { requireAuth, requireDbUser } from "../middlewares/requireAuth";
 
 const router = Router();
-
-const CURRENT_USER_ID = 1;
 
 async function getUserWithInterests(userId: number) {
   const user = await db.query.usersTable.findFirst({
@@ -23,21 +22,26 @@ async function getUserWithInterests(userId: number) {
   };
 }
 
-router.get("/users/me", async (_req, res) => {
-  const user = await getUserWithInterests(CURRENT_USER_ID);
+router.get("/users/me", requireAuth, async (req, res) => {
+  const clerkId: string = (req as any).clerkId;
+  const user = await db.query.usersTable.findFirst({
+    where: eq(usersTable.clerkId, clerkId),
+  });
   if (!user) return res.status(404).json({ error: "Not found" });
-  return res.json(user);
+  const result = await getUserWithInterests(user.id);
+  return res.json(result);
 });
 
-router.post("/users/setup", async (req, res) => {
+router.post("/users/setup", requireAuth, async (req, res) => {
   const parsed = SetupProfileBody.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.message });
   }
   const { name, city, latitude, longitude, bio, interestIds } = parsed.data;
+  const clerkId: string = (req as any).clerkId;
 
   const existing = await db.query.usersTable.findFirst({
-    where: eq(usersTable.id, CURRENT_USER_ID),
+    where: eq(usersTable.clerkId, clerkId),
   });
 
   let user;
@@ -45,12 +49,12 @@ router.post("/users/setup", async (req, res) => {
     [user] = await db
       .update(usersTable)
       .set({ name, city, latitude, longitude, bio })
-      .where(eq(usersTable.id, CURRENT_USER_ID))
+      .where(eq(usersTable.clerkId, clerkId))
       .returning();
   } else {
     [user] = await db
       .insert(usersTable)
-      .values({ id: CURRENT_USER_ID, name, city, latitude, longitude, bio })
+      .values({ clerkId, name, city, latitude, longitude, bio })
       .returning();
   }
 
@@ -65,12 +69,13 @@ router.post("/users/setup", async (req, res) => {
   return res.status(201).json(result);
 });
 
-router.patch("/users/me", async (req, res) => {
+router.patch("/users/me", requireAuth, requireDbUser, async (req, res) => {
   const parsed = UpdateMeBody.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.message });
   }
   const { interestIds, ...fields } = parsed.data;
+  const dbUserId: number = (req as any).dbUserId;
 
   const updates: Record<string, unknown> = {};
   if (fields.name !== undefined) updates.name = fields.name;
@@ -80,37 +85,39 @@ router.patch("/users/me", async (req, res) => {
   if (fields.bio !== undefined) updates.bio = fields.bio;
 
   if (Object.keys(updates).length > 0) {
-    await db.update(usersTable).set(updates).where(eq(usersTable.id, CURRENT_USER_ID));
+    await db.update(usersTable).set(updates).where(eq(usersTable.id, dbUserId));
   }
 
   if (interestIds !== undefined) {
-    await db.delete(userInterestsTable).where(eq(userInterestsTable.userId, CURRENT_USER_ID));
+    await db.delete(userInterestsTable).where(eq(userInterestsTable.userId, dbUserId));
     if (interestIds.length > 0) {
       await db.insert(userInterestsTable).values(
-        interestIds.map((iid) => ({ userId: CURRENT_USER_ID, interestId: iid }))
+        interestIds.map((iid) => ({ userId: dbUserId, interestId: iid }))
       );
     }
   }
 
-  const result = await getUserWithInterests(CURRENT_USER_ID);
+  const result = await getUserWithInterests(dbUserId);
   return res.json(result);
 });
 
-router.get("/stats", async (_req, res) => {
+router.get("/stats", requireAuth, requireDbUser, async (req, res) => {
+  const dbUserId: number = (req as any).dbUserId;
+
   const [matchCount] = await db
     .select({ count: count() })
     .from(matchesTable)
-    .where(or(eq(matchesTable.userId, CURRENT_USER_ID), eq(matchesTable.matchedUserId, CURRENT_USER_ID)));
+    .where(or(eq(matchesTable.userId, dbUserId), eq(matchesTable.matchedUserId, dbUserId)));
 
   const [msgCount] = await db
     .select({ count: count() })
     .from(messagesTable)
-    .where(eq(messagesTable.senderId, CURRENT_USER_ID));
+    .where(eq(messagesTable.senderId, dbUserId));
 
   const userInterests = await db
     .select()
     .from(userInterestsTable)
-    .where(eq(userInterestsTable.userId, CURRENT_USER_ID));
+    .where(eq(userInterestsTable.userId, dbUserId));
 
   let topInterests: typeof interestsTable.$inferSelect[] = [];
   if (userInterests.length > 0) {

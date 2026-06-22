@@ -59,7 +59,7 @@ export default function Home() {
   const noMorePeople = spinMatch.isError && (spinMatch.error as any)?.status === 404;
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-100px)] md:min-h-screen p-6">
+    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-100px)] md:min-h-screen p-6 relative">
       <div className="max-w-md w-full space-y-6 text-center">
         <div className="space-y-4">
           <div className="w-24 h-32 mx-auto bg-primary text-primary-foreground rounded-lg shadow-2xl flex items-center justify-center transform -rotate-6 border-4 border-white/20">

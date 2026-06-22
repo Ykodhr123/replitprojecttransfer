@@ -30,7 +30,7 @@ export default function Setup() {
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-        setLocation("/");
+        setLocation("/home");
       }
     }
   });

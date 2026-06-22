@@ -1,0 +1,2 @@
+- [Clerk React v6 auth components](clerk-react-v6.md) — `Show when="signed-in"` / `Show when="signed-out"`, not `SignedIn`/`SignedOut`; proxy only for pk_live_ keys.
+- [Clerk Expo Metro blocklist](clerk-expo-metro.md) — @clerk/expo creates _tmp_ dirs that Metro tries to watch; block with `config.resolver.blockList = /_tmp_\d+\/(android|ios)/`.

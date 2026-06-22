@@ -2,6 +2,7 @@ import { pgTable, serial, text, doublePrecision, timestamp } from "drizzle-orm/p
 
 export const usersTable = pgTable("users", {
   id: serial("id").primaryKey(),
+  clerkId: text("clerk_id").unique(),
   name: text("name").notNull(),
   city: text("city").notNull(),
   latitude: doublePrecision("latitude").notNull(),
