@@ -149,7 +149,7 @@ export default function SpinScreen() {
         </Text>
       </View>
 
-      {spinsLeft > 0 && !noMorePeople && (
+      {spinsLeft > 0 && (
         <Pressable
           onPress={handleSpin}
           disabled={spinning || spinMatch.isPending}

@@ -77,7 +77,7 @@ export default function Home() {
           </span>
         </div>
 
-        {spinsLeft > 0 && !noMorePeople && (
+        {spinsLeft > 0 && (
           <Button
             size="lg"
             className="w-full h-16 text-lg font-serif italic shadow-xl hover:shadow-2xl transition-all hover:-translate-y-1 bg-primary text-primary-foreground rounded-2xl"
