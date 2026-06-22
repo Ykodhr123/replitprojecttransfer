@@ -13,6 +13,7 @@ import {
 import { Link, useRouter } from "expo-router";
 import { useSignUp } from "@clerk/expo";
 import { useColors } from "@/hooks/useColors";
+import MysteryCardLogo from "@/components/MysteryCardLogo";
 
 type Stage = "credentials" | "verify";
 
@@ -127,9 +128,7 @@ export default function SignUpPage() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <View style={[styles.logoCard, { backgroundColor: colors.primary }]}>
-            <Text style={styles.logoText}>?</Text>
-          </View>
+          <MysteryCardLogo size={96} />
           <Text style={[styles.appName, { color: colors.foreground }]}>Social Roulette</Text>
           <Text style={[styles.tagline, { color: colors.mutedForeground }]}>
             One great conversation a day
