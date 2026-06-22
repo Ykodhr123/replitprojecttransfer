@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { useGetMe, getGetMeQueryKey, useGetTodayMatch, getGetTodayMatchQueryKey, useSpinMatch, useGetMatchHistory, getGetMatchHistoryQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -52,6 +52,7 @@ export default function Home() {
   const spinsToday = history?.filter(m => new Date(m.matchedAt) >= today).length ?? (match ? 1 : 0);
   const spinsLeft = Math.max(0, DAILY_SPIN_LIMIT - spinsToday);
   const limitReached = spinMatch.isError && (spinMatch.error as any)?.status === 409;
+  const noMorePeople = spinMatch.isError && (spinMatch.error as any)?.status === 404;
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[calc(100vh-100px)] md:min-h-screen p-6">
@@ -76,7 +77,7 @@ export default function Home() {
           </span>
         </div>
 
-        {spinsLeft > 0 && (
+        {spinsLeft > 0 && !noMorePeople && (
           <Button
             size="lg"
             className="w-full h-16 text-lg font-serif italic shadow-xl hover:shadow-2xl transition-all hover:-translate-y-1 bg-primary text-primary-foreground rounded-2xl"
@@ -91,6 +92,12 @@ export default function Home() {
         {limitReached && (
           <p className="text-sm text-muted-foreground">
             You've used all {DAILY_SPIN_LIMIT} spins for today. Come back tomorrow!
+          </p>
+        )}
+
+        {noMorePeople && (
+          <p className="text-sm text-muted-foreground">
+            No new people to match with right now — try adding more interests, or check back later as more people join!
           </p>
         )}
 

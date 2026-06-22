@@ -90,6 +90,8 @@ export default function SpinScreen() {
   const spinsLeft = Math.max(0, DAILY_SPIN_LIMIT - spinsToday);
   const limitReached =
     spinMatch.isError && (spinMatch.error as { status?: number })?.status === 409;
+  const noMorePeople =
+    spinMatch.isError && (spinMatch.error as { status?: number })?.status === 404;
 
   const isLoading = userLoading || matchLoading;
   const topPad = Platform.OS === "web" ? 67 : insets.top;
@@ -147,7 +149,7 @@ export default function SpinScreen() {
         </Text>
       </View>
 
-      {spinsLeft > 0 && (
+      {spinsLeft > 0 && !noMorePeople && (
         <Pressable
           onPress={handleSpin}
           disabled={spinning || spinMatch.isPending}
@@ -177,6 +179,12 @@ export default function SpinScreen() {
       {limitReached && (
         <Text style={[styles.limitText, { color: colors.mutedForeground }]}>
           You've used all {DAILY_SPIN_LIMIT} spins for today. Come back tomorrow!
+        </Text>
+      )}
+
+      {noMorePeople && (
+        <Text style={[styles.limitText, { color: colors.mutedForeground }]}>
+          No new people to match with right now — try adding more interests, or check back later!
         </Text>
       )}
 
