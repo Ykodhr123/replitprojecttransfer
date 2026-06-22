@@ -66,40 +66,57 @@ async function buildMatchResponse(match: typeof matchesTable.$inferSelect) {
   };
 }
 
+const DAILY_SPIN_LIMIT = 4;
+
 router.get("/matches/today", async (_req, res) => {
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
-  const match = await db.query.matchesTable.findFirst({
-    where: and(
-      or(
-        eq(matchesTable.userId, CURRENT_USER_ID),
-        eq(matchesTable.matchedUserId, CURRENT_USER_ID)
-      ),
-      gte(matchesTable.matchedAt, todayStart)
-    ),
-  });
+  const matches = await db
+    .select()
+    .from(matchesTable)
+    .where(
+      and(
+        or(
+          eq(matchesTable.userId, CURRENT_USER_ID),
+          eq(matchesTable.matchedUserId, CURRENT_USER_ID)
+        ),
+        gte(matchesTable.matchedAt, todayStart)
+      )
+    )
+    .orderBy(desc(matchesTable.matchedAt))
+    .limit(1);
 
-  if (!match) return res.status(404).json({ error: "No match today yet" });
-  return res.json(await buildMatchResponse(match));
+  if (matches.length === 0) return res.status(404).json({ error: "No match today yet" });
+  return res.json(await buildMatchResponse(matches[0]));
 });
 
 router.post("/matches/spin", async (_req, res) => {
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
-  const existing = await db.query.matchesTable.findFirst({
-    where: and(
-      or(
-        eq(matchesTable.userId, CURRENT_USER_ID),
-        eq(matchesTable.matchedUserId, CURRENT_USER_ID)
-      ),
-      gte(matchesTable.matchedAt, todayStart)
-    ),
-  });
-  if (existing) {
-    return res.status(409).json({ error: "Already matched today" });
+  const todayMatches = await db
+    .select()
+    .from(matchesTable)
+    .where(
+      and(
+        or(
+          eq(matchesTable.userId, CURRENT_USER_ID),
+          eq(matchesTable.matchedUserId, CURRENT_USER_ID)
+        ),
+        gte(matchesTable.matchedAt, todayStart)
+      )
+    );
+
+  if (todayMatches.length >= DAILY_SPIN_LIMIT) {
+    return res.status(409).json({ error: `You've used all ${DAILY_SPIN_LIMIT} spins for today` });
   }
+
+  const alreadyMatchedToday = new Set(
+    todayMatches.map((m) =>
+      m.userId === CURRENT_USER_ID ? m.matchedUserId : m.userId
+    )
+  );
 
   const myInterests = await db
     .select({ interestId: userInterestsTable.interestId })
@@ -121,7 +138,7 @@ router.post("/matches/spin", async (_req, res) => {
     ...new Set(
       candidateInterests
         .map((c) => c.userId)
-        .filter((id) => id !== CURRENT_USER_ID)
+        .filter((id) => id !== CURRENT_USER_ID && !alreadyMatchedToday.has(id))
     ),
   ];
 

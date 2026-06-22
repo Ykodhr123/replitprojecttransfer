@@ -1,13 +1,15 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { useGetMe, getGetMeQueryKey, useGetTodayMatch, getGetTodayMatchQueryKey, useSpinMatch } from "@workspace/api-client-react";
+import { useGetMe, getGetMeQueryKey, useGetTodayMatch, getGetTodayMatchQueryKey, useSpinMatch, useGetMatchHistory, getGetMatchHistoryQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Loader2, MessageCircle, Sparkles } from "lucide-react";
 
+const DAILY_SPIN_LIMIT = 4;
+
 export default function Home() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
 
   const { data: user, isLoading: isUserLoading, error: userError } = useGetMe({
@@ -18,15 +20,19 @@ export default function Home() {
     query: { queryKey: getGetTodayMatchQueryKey(), enabled: !!user, retry: false }
   });
 
+  const { data: history } = useGetMatchHistory({
+    query: { queryKey: getGetMatchHistoryQueryKey(), enabled: !!user }
+  });
+
   const spinMatch = useSpinMatch({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetTodayMatchQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetMatchHistoryQueryKey() });
       }
     }
   });
 
-  // Redirect to setup if no profile
   useEffect(() => {
     if (userError && (userError as any)?.status === 404) {
       setLocation("/setup");
@@ -41,71 +47,85 @@ export default function Home() {
     );
   }
 
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const spinsToday = history?.filter(m => new Date(m.matchedAt) >= today).length ?? (match ? 1 : 0);
+  const spinsLeft = Math.max(0, DAILY_SPIN_LIMIT - spinsToday);
+  const limitReached = spinMatch.isError && (spinMatch.error as any)?.status === 409;
+
   return (
     <div className="flex flex-col items-center justify-center min-h-[calc(100vh-100px)] md:min-h-screen p-6">
-      <div className="max-w-md w-full space-y-8 text-center">
-        {!match ? (
-          <>
-            <div className="space-y-4">
-              <div className="w-24 h-32 mx-auto bg-primary text-primary-foreground rounded-lg shadow-2xl flex items-center justify-center transform -rotate-6 border-4 border-white/20">
-                <Sparkles className="w-10 h-10" />
-              </div>
-              <h1 className="text-4xl md:text-5xl font-serif font-bold text-foreground">Your Daily Spin</h1>
-              <p className="text-lg text-muted-foreground">Find one person nearby who shares an interest. You have 24 hours to chat.</p>
-            </div>
-            
-            <Button 
-              size="lg" 
-              className="w-full h-16 text-lg font-serif italic shadow-xl hover:shadow-2xl transition-all hover:-translate-y-1 bg-primary text-primary-foreground rounded-2xl"
-              onClick={() => spinMatch.mutate()}
-              disabled={spinMatch.isPending}
-            >
-              {spinMatch.isPending ? <Loader2 className="w-6 h-6 animate-spin mr-2" /> : <Sparkles className="w-6 h-6 mr-2" />}
-              {spinMatch.isPending ? "Spinning..." : "Spin the Wheel"}
-            </Button>
-          </>
-        ) : (
-          <div className="animate-in fade-in zoom-in duration-500">
-            <h2 className="text-2xl font-serif font-bold mb-6 text-foreground">Today's Match</h2>
-            
-            <Card className="p-8 border-2 border-primary/20 shadow-2xl bg-card rounded-3xl relative overflow-hidden text-left">
+      <div className="max-w-md w-full space-y-6 text-center">
+        <div className="space-y-4">
+          <div className="w-24 h-32 mx-auto bg-primary text-primary-foreground rounded-lg shadow-2xl flex items-center justify-center transform -rotate-6 border-4 border-white/20">
+            <Sparkles className="w-10 h-10" />
+          </div>
+          <h1 className="text-4xl md:text-5xl font-serif font-bold text-foreground">Your Daily Spins</h1>
+          <p className="text-lg text-muted-foreground">Find people nearby who share your interests. Up to {DAILY_SPIN_LIMIT} matches a day.</p>
+        </div>
+
+        <div className="flex items-center justify-center gap-2">
+          {Array.from({ length: DAILY_SPIN_LIMIT }).map((_, i) => (
+            <div
+              key={i}
+              className={`w-3 h-3 rounded-full transition-all ${i < spinsToday ? "bg-primary" : "bg-border"}`}
+            />
+          ))}
+          <span className="text-sm text-muted-foreground ml-1">
+            {spinsLeft > 0 ? `${spinsLeft} spin${spinsLeft !== 1 ? "s" : ""} left` : "All spins used today"}
+          </span>
+        </div>
+
+        {spinsLeft > 0 && (
+          <Button
+            size="lg"
+            className="w-full h-16 text-lg font-serif italic shadow-xl hover:shadow-2xl transition-all hover:-translate-y-1 bg-primary text-primary-foreground rounded-2xl"
+            onClick={() => spinMatch.mutate()}
+            disabled={spinMatch.isPending}
+          >
+            {spinMatch.isPending ? <Loader2 className="w-6 h-6 animate-spin mr-2" /> : <Sparkles className="w-6 h-6 mr-2" />}
+            {spinMatch.isPending ? "Spinning..." : "Spin the Wheel"}
+          </Button>
+        )}
+
+        {limitReached && (
+          <p className="text-sm text-muted-foreground">
+            You've used all {DAILY_SPIN_LIMIT} spins for today. Come back tomorrow!
+          </p>
+        )}
+
+        {match && (
+          <div className="animate-in fade-in zoom-in duration-500 text-left">
+            <p className="text-xs uppercase tracking-wider font-bold text-muted-foreground mb-3 text-center">Latest Match</p>
+            <Card className="p-6 border-2 border-primary/20 shadow-xl bg-card rounded-3xl relative overflow-hidden">
               <div className="absolute top-0 right-0 p-4 opacity-10">
-                <Sparkles className="w-24 h-24" />
+                <Sparkles className="w-20 h-20" />
               </div>
-              
-              <div className="space-y-6 relative z-10">
+              <div className="space-y-4 relative z-10">
                 <div>
-                  <h3 className="text-3xl font-serif font-bold text-foreground">{match.matchedUser.name}</h3>
+                  <h3 className="text-2xl font-serif font-bold text-foreground">{match.matchedUser.name}</h3>
                   <p className="text-muted-foreground">{match.matchedUser.city}</p>
                 </div>
-                
                 {match.matchedUser.bio && (
-                  <p className="text-lg italic text-foreground/80 border-l-4 border-primary/20 pl-4 py-1">
+                  <p className="italic text-foreground/80 border-l-4 border-primary/20 pl-4 py-1 text-sm">
                     "{match.matchedUser.bio}"
                   </p>
                 )}
-
-                <div className="space-y-2">
-                  <span className="text-xs uppercase tracking-wider font-bold text-muted-foreground">Shared Interests</span>
-                  <div className="flex flex-wrap gap-2">
-                    {match.sharedInterests.map(interest => (
-                      <span key={interest.id} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary/10 text-secondary-foreground text-sm font-medium">
-                        <span>{interest.emoji}</span>
-                        {interest.name}
-                      </span>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap gap-2">
+                  {match.sharedInterests.map(interest => (
+                    <span key={interest.id} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-secondary/10 text-secondary-foreground text-sm font-medium">
+                      <span>{interest.emoji}</span>
+                      {interest.name}
+                    </span>
+                  ))}
                 </div>
-
-                <div className="pt-4">
-                  <Button 
-                    className="w-full h-14 text-lg rounded-xl shadow-lg hover:shadow-xl transition-all bg-primary"
-                    onClick={() => setLocation(`/chat/${match.id}`)}
-                  >
-                    <MessageCircle className="w-5 h-5 mr-2" />
-                    Open Chat
-                  </Button>
-                </div>
+                <Button
+                  className="w-full h-12 rounded-xl shadow-md bg-primary"
+                  onClick={() => setLocation(`/chat/${match.id}`)}
+                >
+                  <MessageCircle className="w-5 h-5 mr-2" />
+                  Open Chat
+                </Button>
               </div>
             </Card>
           </div>

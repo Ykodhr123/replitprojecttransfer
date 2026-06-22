@@ -18,11 +18,15 @@ import {
   useGetTodayMatch,
   getGetTodayMatchQueryKey,
   useSpinMatch,
+  useGetMatchHistory,
+  getGetMatchHistoryQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+
+const DAILY_SPIN_LIMIT = 4;
 
 export default function SpinScreen() {
   const colors = useColors();
@@ -30,7 +34,6 @@ export default function SpinScreen() {
   const queryClient = useQueryClient();
   const spinAnim = useRef(new Animated.Value(0)).current;
   const [spinning, setSpinning] = useState(false);
-  const [revealed, setRevealed] = useState(false);
 
   const { data: user, isLoading: userLoading, error: userError } = useGetMe({
     query: { queryKey: getGetMeQueryKey(), retry: false },
@@ -40,18 +43,18 @@ export default function SpinScreen() {
     query: { queryKey: getGetTodayMatchQueryKey(), enabled: !!user, retry: false },
   });
 
+  const { data: history } = useGetMatchHistory({
+    query: { queryKey: getGetMatchHistoryQueryKey(), enabled: !!user },
+  });
+
   const spinMatch = useSpinMatch({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetTodayMatchQueryKey() });
-        setTimeout(() => setRevealed(true), 200);
+        queryClient.invalidateQueries({ queryKey: getGetMatchHistoryQueryKey() });
       },
     },
   });
-
-  useEffect(() => {
-    if (match) setRevealed(true);
-  }, [match]);
 
   useEffect(() => {
     if (userError && (userError as { status?: number })?.status === 404) {
@@ -63,6 +66,7 @@ export default function SpinScreen() {
     if (spinning || spinMatch.isPending) return;
     setSpinning(true);
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    spinAnim.setValue(0);
     Animated.timing(spinAnim, {
       toValue: 1,
       duration: 700,
@@ -78,6 +82,14 @@ export default function SpinScreen() {
     inputRange: [0, 1],
     outputRange: ["0deg", "720deg"],
   });
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const spinsToday =
+    history?.filter((m) => new Date(m.matchedAt) >= today).length ?? (match ? 1 : 0);
+  const spinsLeft = Math.max(0, DAILY_SPIN_LIMIT - spinsToday);
+  const limitReached =
+    spinMatch.isError && (spinMatch.error as { status?: number })?.status === 409;
 
   const isLoading = userLoading || matchLoading;
   const topPad = Platform.OS === "web" ? 67 : insets.top;
@@ -100,63 +112,78 @@ export default function SpinScreen() {
       ]}
       showsVerticalScrollIndicator={false}
     >
-      {!match ? (
-        <View style={styles.spinSection}>
-          <Animated.View
+      <View style={styles.header}>
+        <Animated.View
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.primary,
+              borderRadius: colors.radius * 2,
+              transform: [{ rotate: cardRotate }],
+            },
+          ]}
+        >
+          <Feather name="zap" size={48} color={colors.primaryForeground} />
+        </Animated.View>
+
+        <Text style={[styles.headline, { color: colors.foreground }]}>Daily Spins</Text>
+        <Text style={[styles.subline, { color: colors.mutedForeground }]}>
+          Up to {DAILY_SPIN_LIMIT} matches a day with people who share your interests.
+        </Text>
+      </View>
+
+      <View style={styles.dotsRow}>
+        {Array.from({ length: DAILY_SPIN_LIMIT }).map((_, i) => (
+          <View
+            key={i}
             style={[
-              styles.card,
-              {
-                backgroundColor: colors.primary,
-                borderRadius: colors.radius * 2,
-                transform: [{ rotate: cardRotate }],
-              },
+              styles.dot,
+              { backgroundColor: i < spinsToday ? colors.primary : colors.border },
             ]}
-          >
-            <Feather name="zap" size={48} color={colors.primaryForeground} />
-          </Animated.View>
+          />
+        ))}
+        <Text style={[styles.dotsLabel, { color: colors.mutedForeground }]}>
+          {spinsLeft > 0 ? `${spinsLeft} left` : "All used"}
+        </Text>
+      </View>
 
-          <Text style={[styles.headline, { color: colors.foreground }]}>Your Daily Spin</Text>
-          <Text style={[styles.subline, { color: colors.mutedForeground }]}>
-            Find one person nearby who shares an interest. You have 24 hours to chat.
-          </Text>
-
-          <Pressable
-            onPress={handleSpin}
-            disabled={spinning || spinMatch.isPending}
-            style={({ pressed }) => [
-              styles.spinButton,
-              {
-                backgroundColor: colors.primary,
-                borderRadius: colors.radius * 2,
-                opacity: pressed || spinning ? 0.85 : 1,
-                transform: [{ scale: pressed ? 0.97 : 1 }],
-              },
-            ]}
-          >
-            {spinMatch.isPending || spinning ? (
-              <ActivityIndicator color={colors.primaryForeground} />
-            ) : (
-              <>
-                <Feather name="shuffle" size={20} color={colors.primaryForeground} />
-                <Text style={[styles.spinButtonText, { color: colors.primaryForeground }]}>
-                  Spin the Wheel
-                </Text>
-              </>
-            )}
-          </Pressable>
-
-          {spinMatch.isError && (
-            <Text style={[styles.errorText, { color: colors.destructive }]}>
-              {(spinMatch.error as { status?: number })?.status === 409
-                ? "You've already spun today. Come back tomorrow!"
-                : "Something went wrong. Try again."}
-            </Text>
+      {spinsLeft > 0 && (
+        <Pressable
+          onPress={handleSpin}
+          disabled={spinning || spinMatch.isPending}
+          style={({ pressed }) => [
+            styles.spinButton,
+            {
+              backgroundColor: colors.primary,
+              borderRadius: colors.radius * 2,
+              opacity: pressed || spinning ? 0.85 : 1,
+              transform: [{ scale: pressed ? 0.97 : 1 }],
+            },
+          ]}
+        >
+          {spinMatch.isPending || spinning ? (
+            <ActivityIndicator color={colors.primaryForeground} />
+          ) : (
+            <>
+              <Feather name="shuffle" size={20} color={colors.primaryForeground} />
+              <Text style={[styles.spinButtonText, { color: colors.primaryForeground }]}>
+                Spin the Wheel
+              </Text>
+            </>
           )}
-        </View>
-      ) : (
-        <View style={revealed ? styles.matchSection : styles.matchSectionHidden}>
+        </Pressable>
+      )}
+
+      {limitReached && (
+        <Text style={[styles.limitText, { color: colors.mutedForeground }]}>
+          You've used all {DAILY_SPIN_LIMIT} spins for today. Come back tomorrow!
+        </Text>
+      )}
+
+      {match && (
+        <View style={styles.matchSection}>
           <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
-            TODAY'S MATCH
+            LATEST MATCH
           </Text>
 
           <View
@@ -178,45 +205,32 @@ export default function SpinScreen() {
                   {match.matchedUser.city}
                 </Text>
               </View>
-              <View
-                style={[
-                  styles.activeBadge,
-                  { backgroundColor: colors.primary + "20" },
-                ]}
-              >
-                <View
-                  style={[styles.activeDot, { backgroundColor: colors.primary }]}
-                />
+              <View style={[styles.activeBadge, { backgroundColor: colors.primary + "20" }]}>
+                <View style={[styles.activeDot, { backgroundColor: colors.primary }]} />
                 <Text style={[styles.activeBadgeText, { color: colors.primary }]}>Active</Text>
               </View>
             </View>
 
             {match.matchedUser.bio ? (
-              <Text style={[styles.matchBio, { color: colors.foreground, borderLeftColor: colors.border }]}>
+              <Text
+                style={[styles.matchBio, { color: colors.foreground, borderLeftColor: colors.border }]}
+              >
                 "{match.matchedUser.bio}"
               </Text>
             ) : null}
 
-            <View style={styles.interestSection}>
-              <Text style={[styles.interestLabel, { color: colors.mutedForeground }]}>
-                SHARED INTERESTS
-              </Text>
-              <View style={styles.interestRow}>
-                {match.sharedInterests.map((interest) => (
-                  <View
-                    key={interest.id}
-                    style={[
-                      styles.interestChip,
-                      { backgroundColor: colors.muted, borderRadius: colors.radius },
-                    ]}
-                  >
-                    <Text style={styles.interestEmoji}>{interest.emoji}</Text>
-                    <Text style={[styles.interestName, { color: colors.foreground }]}>
-                      {interest.name}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+            <View style={styles.interestRow}>
+              {match.sharedInterests.map((interest) => (
+                <View
+                  key={interest.id}
+                  style={[styles.interestChip, { backgroundColor: colors.muted, borderRadius: colors.radius }]}
+                >
+                  <Text style={styles.interestEmoji}>{interest.emoji}</Text>
+                  <Text style={[styles.interestName, { color: colors.foreground }]}>
+                    {interest.name}
+                  </Text>
+                </View>
+              ))}
             </View>
 
             <Pressable
@@ -244,20 +258,9 @@ export default function SpinScreen() {
 }
 
 const styles = StyleSheet.create({
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  container: {
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  spinSection: {
-    width: "100%",
-    alignItems: "center",
-    gap: 20,
-  },
+  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
+  container: { alignItems: "center", paddingHorizontal: 24, gap: 20 },
+  header: { width: "100%", alignItems: "center", gap: 16 },
   card: {
     width: 100,
     height: 140,
@@ -269,18 +272,11 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 8,
   },
-  headline: {
-    fontSize: 32,
-    fontWeight: "700" as const,
-    textAlign: "center",
-    marginTop: 8,
-  },
-  subline: {
-    fontSize: 16,
-    textAlign: "center",
-    lineHeight: 24,
-    paddingHorizontal: 12,
-  },
+  headline: { fontSize: 30, fontWeight: "700" as const, textAlign: "center" },
+  subline: { fontSize: 15, textAlign: "center", lineHeight: 22, paddingHorizontal: 8 },
+  dotsRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  dotsLabel: { fontSize: 13, marginLeft: 4 },
   spinButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -288,40 +284,20 @@ const styles = StyleSheet.create({
     gap: 10,
     width: "100%",
     height: 64,
-    marginTop: 8,
     shadowColor: "#C4391B",
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
     elevation: 6,
   },
-  spinButtonText: {
-    fontSize: 18,
-    fontWeight: "700" as const,
-  },
-  errorText: {
-    fontSize: 14,
-    textAlign: "center",
-  },
-  matchSection: {
-    width: "100%",
-    gap: 12,
-    opacity: 1,
-  },
-  matchSectionHidden: {
-    width: "100%",
-    gap: 12,
-    opacity: 0,
-  },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: "700" as const,
-    letterSpacing: 1.5,
-  },
+  spinButtonText: { fontSize: 18, fontWeight: "700" as const },
+  limitText: { fontSize: 14, textAlign: "center" },
+  matchSection: { width: "100%", gap: 10 },
+  sectionLabel: { fontSize: 11, fontWeight: "700" as const, letterSpacing: 1.5 },
   matchCard: {
     width: "100%",
-    padding: 24,
-    gap: 16,
+    padding: 20,
+    gap: 14,
     borderWidth: 1,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
@@ -329,81 +305,17 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
-  matchCardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-  },
-  matchName: {
-    fontSize: 26,
-    fontWeight: "700" as const,
-  },
-  matchCity: {
-    fontSize: 14,
-    marginTop: 2,
-  },
-  activeBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-  },
-  activeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  activeBadgeText: {
-    fontSize: 12,
-    fontWeight: "600" as const,
-  },
-  matchBio: {
-    fontSize: 15,
-    fontStyle: "italic",
-    lineHeight: 22,
-    borderLeftWidth: 3,
-    paddingLeft: 12,
-    paddingVertical: 4,
-  },
-  interestSection: {
-    gap: 8,
-  },
-  interestLabel: {
-    fontSize: 10,
-    fontWeight: "700" as const,
-    letterSpacing: 1.2,
-  },
-  interestRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  interestChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  interestEmoji: {
-    fontSize: 14,
-  },
-  interestName: {
-    fontSize: 13,
-    fontWeight: "500" as const,
-  },
-  chatButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    height: 52,
-    marginTop: 4,
-  },
-  chatButtonText: {
-    fontSize: 16,
-    fontWeight: "600" as const,
-  },
+  matchCardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
+  matchName: { fontSize: 24, fontWeight: "700" as const },
+  matchCity: { fontSize: 14, marginTop: 2 },
+  activeBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  activeDot: { width: 6, height: 6, borderRadius: 3 },
+  activeBadgeText: { fontSize: 12, fontWeight: "600" as const },
+  matchBio: { fontSize: 14, fontStyle: "italic", lineHeight: 20, borderLeftWidth: 3, paddingLeft: 12, paddingVertical: 4 },
+  interestRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  interestChip: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 6 },
+  interestEmoji: { fontSize: 14 },
+  interestName: { fontSize: 13, fontWeight: "500" as const },
+  chatButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, marginTop: 4 },
+  chatButtonText: { fontSize: 16, fontWeight: "600" as const },
 });
