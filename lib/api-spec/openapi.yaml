@@ -1,22 +1,28 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Social Roulette API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: User profile operations
+  - name: interests
+    description: Interest catalog
+  - name: matches
+    description: Daily match operations
+  - name: messages
+    description: Match chat messages
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +30,175 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          description: No profile yet
+    patch:
+      operationId: updateMe
+      tags: [users]
+      summary: Update current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/setup:
+    post:
+      operationId: setupProfile
+      tags: [users]
+      summary: Create initial profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+      responses:
+        "201":
+          description: Created user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /interests:
+    get:
+      operationId: listInterests
+      tags: [interests]
+      summary: Get all available interests
+      responses:
+        "200":
+          description: List of interests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Interest"
+
+  /matches/today:
+    get:
+      operationId: getTodayMatch
+      tags: [matches]
+      summary: Get today's match for the current user
+      responses:
+        "200":
+          description: Today's match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Match"
+        "404":
+          description: No match yet today
+
+  /matches/spin:
+    post:
+      operationId: spinMatch
+      tags: [matches]
+      summary: Spin for today's match (one per day)
+      responses:
+        "201":
+          description: New match created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Match"
+        "409":
+          description: Already matched today
+
+  /matches/history:
+    get:
+      operationId: getMatchHistory
+      tags: [matches]
+      summary: Get past matches
+      responses:
+        "200":
+          description: Past matches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Match"
+
+  /matches/{matchId}/messages:
+    get:
+      operationId: getMessages
+      tags: [messages]
+      summary: Get messages for a match
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+    post:
+      operationId: sendMessage
+      tags: [messages]
+      summary: Send a message in a match
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageInput"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [users]
+      summary: Get user stats (match count, top shared interests)
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserStats"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +206,142 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    User:
+      type: object
+      required: [id, name, city, latitude, longitude, bio, interestIds, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        city:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+        bio:
+          type: string
+        interestIds:
+          type: array
+          items:
+            type: integer
+        createdAt:
+          type: string
+
+    UserInput:
+      type: object
+      required: [name, city, latitude, longitude, bio, interestIds]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        city:
+          type: string
+          minLength: 1
+        latitude:
+          type: number
+        longitude:
+          type: number
+        bio:
+          type: string
+        interestIds:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+
+    UserUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        city:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+        bio:
+          type: string
+        interestIds:
+          type: array
+          items:
+            type: integer
+
+    Interest:
+      type: object
+      required: [id, name, emoji, category]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        emoji:
+          type: string
+        category:
+          type: string
+
+    Match:
+      type: object
+      required: [id, userId, matchedUserId, matchedUser, sharedInterests, matchedAt, expiresAt, messageCount]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        matchedUserId:
+          type: integer
+        matchedUser:
+          $ref: "#/components/schemas/User"
+        sharedInterests:
+          type: array
+          items:
+            $ref: "#/components/schemas/Interest"
+        matchedAt:
+          type: string
+        expiresAt:
+          type: string
+        messageCount:
+          type: integer
+
+    Message:
+      type: object
+      required: [id, matchId, senderId, content, sentAt]
+      properties:
+        id:
+          type: integer
+        matchId:
+          type: integer
+        senderId:
+          type: integer
+        content:
+          type: string
+        sentAt:
+          type: string
+
+    MessageInput:
+      type: object
+      required: [content, senderId]
+      properties:
+        content:
+          type: string
+          minLength: 1
+        senderId:
+          type: integer
+
+    UserStats:
+      type: object
+      required: [totalMatches, totalMessages, topInterests]
+      properties:
+        totalMatches:
+          type: integer
+        totalMessages:
+          type: integer
+        topInterests:
+          type: array
+          items:
+            $ref: "#/components/schemas/Interest"

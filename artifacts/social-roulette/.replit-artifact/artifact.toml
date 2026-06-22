@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Social Roulette"
+version = "1.0.0"
+id = "artifacts/social-roulette"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22943
+
+[services.development]
+run = "pnpm --filter @workspace/social-roulette run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/social-roulette", "run", "build" ]
+publicDir = "artifacts/social-roulette/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22943"
+BASE_PATH = "/"
