@@ -84,7 +84,7 @@ export default function Landing() {
         </div>
       </div>
 
-      <footer className="absolute bottom-6 text-xs text-muted-foreground/60 text-center">
+      <footer className="absolute bottom-2 text-xs text-muted-foreground/60 text-center">
         Published by Yash Odhrani
       </footer>
     </div>
