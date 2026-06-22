@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useRoute } from "wouter";
-import { useGetMe, getGetMeQueryKey, useGetTodayMatch, getGetTodayMatchQueryKey, useGetMessages, getGetMessagesQueryKey, useSendMessage } from "@workspace/api-client-react";
+import { useGetMe, getGetMeQueryKey, useGetMatchHistory, getGetMatchHistoryQueryKey, useGetMessages, getGetMessagesQueryKey, useSendMessage } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -22,15 +22,17 @@ export default function Chat() {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const { data: user } = useGetMe({ query: { queryKey: getGetMeQueryKey() } });
-  
-  const { data: match, isLoading: matchLoading } = useGetTodayMatch({
-    query: { queryKey: getGetTodayMatchQueryKey() }
+
+  const { data: history = [], isLoading: historyLoading } = useGetMatchHistory({
+    query: { queryKey: getGetMatchHistoryQueryKey(), enabled: !!user }
   });
 
+  const match = history.find(m => m.id === matchId);
+
   const { data: messages = [], isLoading: messagesLoading } = useGetMessages(matchId, {
-    query: { 
+    query: {
       queryKey: getGetMessagesQueryKey(matchId),
-      enabled: !!matchId,
+      enabled: !!matchId && !!match,
       refetchInterval: 3000
     }
   });
@@ -65,8 +67,8 @@ export default function Chat() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
-  if (matchLoading || messagesLoading) return <div className="flex h-full items-center justify-center"><Loader2 className="w-8 h-8 animate-spin" /></div>;
-  if (!match || match.id !== matchId) return <div className="p-8 text-center">Chat not found or expired.</div>;
+  if (historyLoading || messagesLoading) return <div className="flex h-full items-center justify-center"><Loader2 className="w-8 h-8 animate-spin" /></div>;
+  if (!match) return <div className="p-8 text-center text-muted-foreground">Match not found.</div>;
 
   return (
     <div className="flex flex-col h-[100dvh] md:h-screen bg-background">
@@ -82,6 +84,9 @@ export default function Chat() {
               ))}
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            {format(new Date(match.matchedAt), "MMM d")}
+          </p>
         </div>
       </header>
 
@@ -118,19 +123,19 @@ export default function Chat() {
               render={({ field }) => (
                 <FormItem className="flex-1">
                   <FormControl>
-                    <Input 
-                      placeholder="Type a message..." 
-                      className="rounded-full bg-card h-12 px-6 shadow-sm border-border/50" 
+                    <Input
+                      placeholder="Type a message..."
+                      className="rounded-full bg-card h-12 px-6 shadow-sm border-border/50"
                       autoComplete="off"
-                      {...field} 
+                      {...field}
                     />
                   </FormControl>
                 </FormItem>
               )}
             />
-            <Button 
-              type="submit" 
-              size="icon" 
+            <Button
+              type="submit"
+              size="icon"
               className="rounded-full h-12 w-12 shrink-0 shadow-md"
               disabled={sendMessage.isPending || !form.watch("content").trim()}
             >
