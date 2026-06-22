@@ -131,7 +131,7 @@ export default function SignUpPage() {
           <MysteryCardLogo size={96} />
           <Text style={[styles.appName, { color: colors.foreground }]}>Social Roulette</Text>
           <Text style={[styles.tagline, { color: colors.mutedForeground }]}>
-            One great conversation a day
+            Who will you meet today?
           </Text>
         </View>
 
