@@ -4,7 +4,7 @@ import { useGetMe, getGetMeQueryKey, useGetTodayMatch, getGetTodayMatchQueryKey,
 import { useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, MessageCircle, Sparkles } from "lucide-react";
+import { Loader2, MessageCircle, Sparkles, Clock } from "lucide-react";
 
 const DAILY_SPIN_LIMIT = 4;
 
@@ -141,6 +141,53 @@ export default function Home() {
             </Card>
           </div>
         )}
+
+        {(() => {
+          const otherMatches = history?.filter(m => m.id !== match?.id) ?? [];
+          if (otherMatches.length === 0) return null;
+          return (
+            <div className="text-left w-full">
+              <p className="text-xs uppercase tracking-wider font-bold text-muted-foreground mb-3 text-center">Other Matches</p>
+              <div className="space-y-3">
+                {otherMatches.map(m => (
+                  <Card
+                    key={m.id}
+                    className="p-4 rounded-2xl border border-border/60 hover:border-primary/30 hover:shadow-md transition-all cursor-pointer"
+                    onClick={() => setLocation(`/chat/${m.id}`)}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="font-serif font-bold text-foreground truncate">{m.matchedUser.name}</h4>
+                          <span className="text-muted-foreground text-xs shrink-0">{m.matchedUser.city}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {m.sharedInterests.slice(0, 3).map(interest => (
+                            <span key={interest.id} className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                              {interest.emoji} {interest.name}
+                            </span>
+                          ))}
+                          {m.sharedInterests.length > 3 && (
+                            <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                              +{m.sharedInterests.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-2 shrink-0">
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <Clock className="w-3 h-3" />
+                          {new Date(m.matchedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                        </div>
+                        <MessageCircle className="w-4 h-4 text-primary/60" />
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
