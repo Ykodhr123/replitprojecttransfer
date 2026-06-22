@@ -1,6 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">
-  <rect width="80" height="80" rx="16" fill="#C4391B"/>
-  <rect x="18" y="12" width="28" height="38" rx="6" fill="white" opacity="0.9" transform="rotate(-8 32 31)"/>
-  <rect x="32" y="18" width="28" height="38" rx="6" fill="white" transform="rotate(4 46 37)"/>
-  <text x="46" y="41" font-family="serif" font-size="22" font-weight="bold" fill="#C4391B" text-anchor="middle">?</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#4a0066"/>
+      <stop offset="100%" stop-color="#0a0010"/>
+    </radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.5"/>
+    </filter>
+    <filter id="glow-filter">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Card body with slight tilt -->
+  <g transform="rotate(-6 60 60)" filter="url(#shadow)">
+    <rect x="22" y="10" width="76" height="100" rx="10" ry="10" fill="url(#glow)" stroke="#6600aa" stroke-width="1.5"/>
+    <!-- Card pattern - subtle dots -->
+    <rect x="22" y="10" width="76" height="100" rx="10" ry="10" fill="none" stroke="#7700cc" stroke-width="0.5" opacity="0.4"/>
+    <!-- Corner symbols -->
+    <text x="30" y="26" font-family="serif" font-size="11" fill="#9933cc" opacity="0.7">♠</text>
+    <text x="88" y="98" font-family="serif" font-size="11" fill="#9933cc" opacity="0.7" text-anchor="end">♠</text>
+    <!-- Big question mark in center -->
+    <text x="60" y="72" font-family="Georgia, serif" font-size="54" font-weight="bold" fill="#cc00ff" text-anchor="middle" filter="url(#glow-filter)" opacity="0.95">?</text>
+    <!-- Subtle inner glow ring -->
+    <ellipse cx="60" cy="58" rx="26" ry="30" fill="none" stroke="#9900dd" stroke-width="1" opacity="0.3"/>
+  </g>
+
+  <!-- Second card peeking behind, more tilted -->
+  <g transform="rotate(8 60 60)">
+    <rect x="24" y="12" width="76" height="100" rx="10" ry="10" fill="#1a001f" stroke="#440066" stroke-width="1" opacity="0.85"/>
+  </g>
+
+  <!-- Front card on top -->
+  <g transform="rotate(-6 60 60)" opacity="1">
+    <rect x="22" y="10" width="76" height="100" rx="10" ry="10" fill="url(#glow)" stroke="#7700bb" stroke-width="1.5"/>
+    <!-- Dotted pattern overlay -->
+    <rect x="28" y="16" width="64" height="88" rx="6" fill="none" stroke="#5500aa" stroke-width="0.8" stroke-dasharray="3,4" opacity="0.5"/>
+    <!-- Corner spades -->
+    <text x="30" y="26" font-family="serif" font-size="11" fill="#aa44ee" opacity="0.8">♠</text>
+    <text x="90" y="98" font-family="serif" font-size="11" fill="#aa44ee" opacity="0.8" text-anchor="end" transform="rotate(180 60 88)">♠</text>
+    <!-- Glowing question mark -->
+    <text x="60" y="74" font-family="Georgia, serif" font-size="58" font-weight="900" fill="#dd00ff" text-anchor="middle" opacity="0.15">?</text>
+    <text x="60" y="74" font-family="Georgia, serif" font-size="58" font-weight="900" fill="#cc33ff" text-anchor="middle" opacity="0.9">?</text>
+  </g>
 </svg>

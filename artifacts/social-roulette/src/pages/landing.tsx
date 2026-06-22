@@ -1,6 +1,5 @@
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Sparkles } from "lucide-react";
 
 export default function Landing() {
   const [, setLocation] = useLocation();
@@ -15,12 +14,11 @@ export default function Landing() {
       <div className="max-w-md w-full text-center space-y-10 relative z-10">
         <div className="space-y-6">
           <div className="flex justify-center">
-            <div className="w-24 h-32 bg-primary text-primary-foreground rounded-xl shadow-2xl flex items-center justify-center transform -rotate-6 border-4 border-white/20 relative">
-              <Sparkles className="w-10 h-10" />
-              <div className="absolute -right-3 -top-3 w-16 h-20 bg-card rounded-lg border border-border shadow-lg flex items-center justify-center rotate-6">
-                <span className="text-2xl font-serif font-bold text-primary">?</span>
-              </div>
-            </div>
+            <img
+              src={`${import.meta.env.BASE_URL}logo.svg`}
+              alt="Social Roulette"
+              className="w-28 h-28 drop-shadow-2xl"
+            />
           </div>
 
           <div className="space-y-3">
